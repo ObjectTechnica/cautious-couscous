@@ -46,8 +46,8 @@ variable "tags" {
     individual applicationName/businessUnit/costCenterId/... variables from the
     previous version; put those keys here instead.
   EOT
-  type    = map(string)
-  default = {}
+  type        = map(string)
+  default     = {}
 }
 
 ###
