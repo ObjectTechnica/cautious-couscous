@@ -47,7 +47,8 @@ variable "approval_rules" {
   description = <<-EOT
     Approval rules for the baseline (max 10). Each rule automatically gets a PRODUCT filter from var.products.
     - patch_filters: map of filter key => values, e.g. { CLASSIFICATION = ["SecurityUpdates"] }. Max 4 keys (PRODUCT is added for you).
-    - approve_after_days / approve_until_date: mutually exclusive auto-approval delay.
+    - approve_after_days / approve_until_date: mutually exclusive auto-approval delay (defaults to 7 days).
+      Not supported for UBUNTU or DEBIAN; leave unset there.
     - compliance_level: CRITICAL | HIGH | MEDIUM | LOW | INFORMATIONAL | UNSPECIFIED.
     - enable_non_security: Linux only.
   EOT

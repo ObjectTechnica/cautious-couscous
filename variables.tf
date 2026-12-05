@@ -105,7 +105,7 @@ variable "patch_baselines" {
     redhat = {
       description      = "Approved Red Hat Enterprise Linux patch baseline"
       operating_system = "REDHAT_ENTERPRISE_LINUX"
-      products         = ["RedhatEnterpriseLinux7", "RedhatEnterpriseLinux8"]
+      products         = ["RedhatEnterpriseLinux7", "RedhatEnterpriseLinux8", "RedhatEnterpriseLinux9"]
       approval_rules = [
         {
           patch_filters      = { CLASSIFICATION = ["Security"] }
@@ -117,6 +117,39 @@ variable "patch_baselines" {
           approve_after_days  = 0
           compliance_level    = "MEDIUM"
           enable_non_security = true
+        },
+      ]
+    }
+
+    amazonlinux = {
+      description      = "Approved Amazon Linux 2023 patch baseline"
+      operating_system = "AMAZON_LINUX_2023"
+      products         = ["AmazonLinux2023"]
+      approval_rules = [
+        {
+          patch_filters      = { CLASSIFICATION = ["Security"] }
+          approve_after_days = 0
+          compliance_level   = "CRITICAL"
+        },
+        {
+          patch_filters       = { CLASSIFICATION = ["Bugfix"] }
+          approve_after_days  = 0
+          compliance_level    = "MEDIUM"
+          enable_non_security = true
+        },
+      ]
+    }
+
+    ubuntu = {
+      description      = "Approved Ubuntu Server patch baseline"
+      operating_system = "UBUNTU"
+      products         = ["Ubuntu22.04", "Ubuntu24.04"]
+      approval_rules = [
+        {
+          # Security updates at every priority. Ubuntu doesn't support
+          # approval delays, so approve_after_days is intentionally unset.
+          patch_filters    = { PRIORITY = ["Required", "Important", "Standard", "Optional", "Extra"] }
+          compliance_level = "CRITICAL"
         },
       ]
     }
@@ -169,6 +202,38 @@ variable "patch_deployments" {
       baseline_key     = "redhat"
       patch_group_name = "redhat-prod"
       description      = "RHEL prod EC2 patching window"
+      schedule         = "cron(0 19 ? * TUE#3 *)"
+      max_concurrency  = "10%"
+      max_errors       = "1"
+      scan_schedule    = "cron(0 6 ? * * *)"
+    }
+    amazonlinux-nonprod = {
+      baseline_key     = "amazonlinux"
+      patch_group_name = "amazonlinux-nonprod"
+      description      = "Amazon Linux 2023 non-prod EC2 patching window"
+      schedule         = "cron(0 19 ? * TUE#2 *)"
+      scan_schedule    = "cron(0 6 ? * * *)"
+    }
+    amazonlinux-prod = {
+      baseline_key     = "amazonlinux"
+      patch_group_name = "amazonlinux-prod"
+      description      = "Amazon Linux 2023 prod EC2 patching window"
+      schedule         = "cron(0 19 ? * TUE#3 *)"
+      max_concurrency  = "10%"
+      max_errors       = "1"
+      scan_schedule    = "cron(0 6 ? * * *)"
+    }
+    ubuntu-nonprod = {
+      baseline_key     = "ubuntu"
+      patch_group_name = "ubuntu-nonprod"
+      description      = "Ubuntu non-prod EC2 patching window"
+      schedule         = "cron(0 19 ? * TUE#2 *)"
+      scan_schedule    = "cron(0 6 ? * * *)"
+    }
+    ubuntu-prod = {
+      baseline_key     = "ubuntu"
+      patch_group_name = "ubuntu-prod"
+      description      = "Ubuntu prod EC2 patching window"
       schedule         = "cron(0 19 ? * TUE#3 *)"
       max_concurrency  = "10%"
       max_errors       = "1"

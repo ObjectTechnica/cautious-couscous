@@ -2,6 +2,25 @@
 
 Terraform for patching EC2 instances with AWS Systems Manager Patch Manager in AWS Commercial and AWS GovCloud (US). It creates custom patch baselines, patch groups, and staged (non-prod first, then prod) maintenance windows that run `AWS-RunPatchBaseline`. Output goes to a KMS-encrypted CloudWatch Logs group.
 
+## Default coverage
+
+| Baseline key | OS | Products | Approval | Patch groups (non-prod 2nd Tue / prod 3rd Tue) |
+|---|---|---|---|---|
+| `windows` | Windows Server | 2012 R2*, 2016, 2019, 2022, Defender | Critical, Security, and Definition updates | `windows-non-prod`, `windows-prod` |
+| `redhat` | RHEL | 7*, 8, 9 | Security + Bugfix | `redhat-nonprod`, `redhat-prod` |
+| `amazonlinux` | Amazon Linux 2023 | AL2023 | Security + Bugfix | `amazonlinux-nonprod`, `amazonlinux-prod` |
+| `ubuntu` | Ubuntu Server | 22.04, 24.04 | Security updates, all priorities | `ubuntu-nonprod`, `ubuntu-prod` |
+
+\* Past vendor end of support; kept for compatibility. Amazon Linux 2 is not included because it reached end of support on 2026-06-30. Ubuntu baselines can't use approval delays (`approve_after_days`/`approve_until_date`), and the module rejects them for Ubuntu and Debian.
+
+Before the first apply in each partition, confirm the product names exist there:
+
+```bash
+for os in WINDOWS REDHAT_ENTERPRISE_LINUX AMAZON_LINUX_2023 UBUNTU; do
+  aws ssm describe-patch-properties --operating-system "$os" --property PRODUCT --query 'Properties[].Product' --output text
+done
+```
+
 ## Why maintenance windows instead of Quick Setup patch policies?
 
 AWS recommends Quick Setup **patch policies** for new patching setups. However, patch policies are **not available in AWS GovCloud (US)** and run only in a subset of Commercial Regions. This repo uses maintenance windows plus patch groups, which work in both partitions. If you deploy only to a Commercial Region that supports patch policies and want organization-wide patching, consider patch policies instead.
