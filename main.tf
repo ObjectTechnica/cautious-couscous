@@ -1,57 +1,83 @@
-module "windows_patch_baseline" {
-    source              = "./modules/patch_baseline"
-    baseline_name       = "NASA-Windows-Patch-Baseline" 
-    baseline_desc       = "NASA Approved Windows Server Patch Baseline"
-    baseline_os         = "WINDOWS"
-    patch_filter        = ["WindowsServer2012R2", "WindowsServer2016", "WindowsServer2019", "WindowsServer2022", "MicrosoftDefenderAntivirus"]
-    enable_non_security = false
+locals {
+  tags = merge(
+    {
+      ManagedBy = "Terraform"
+      Module    = "cautious-couscous"
+    },
+    var.tags,
+  )
 }
 
-module "linux_patch_baseline" {
-    source              = "./modules/patch_baseline"
-    baseline_name       = "NASA-RedHat-Patch-Baseline" 
-    baseline_desc       = "NASA Approved RedHat Server Patch Baseline"
-    baseline_os         = "REDHAT_ENTERPRISE_LINUX"
-    patch_filter        = ["RedhatEnterpriseLinux8", "RedhatEnterpriseLinux7"]
-    enable_non_security = true
+module "patch_baseline" {
+  source   = "./modules/patch_baseline"
+  for_each = var.patch_baselines
+
+  name             = coalesce(each.value.name, "${var.name_prefix}-${each.key}-patch-baseline")
+  description      = each.value.description
+  operating_system = each.value.operating_system
+  products         = each.value.products
+  approval_rules   = each.value.approval_rules
+
+  approved_patches                             = each.value.approved_patches
+  rejected_patches                             = each.value.rejected_patches
+  available_security_updates_compliance_status = each.value.available_security_updates_compliance_status
+  set_as_default                               = each.value.set_as_default
 }
 
-module "windows_nonprod_patch_deployment" {
-    source              = "./modules/patch_deployment"
-    patch_baseline_id   = module.windows_patch_baseline.patch_baseline
-    baseline_desc       = "Windows Server Patch Baseline"
-    patch_group_name    = "windows-non-prod"
-    maint_window_name   = "Windows-NonProd"
-    maint_window_desc   = "Windows NonProd EC2 Patching Window"
-    maint_window_sched  = "cron(0 19 ? * 3#2 *)"
+module "patch_deployment" {
+  source   = "./modules/patch_deployment"
+  for_each = var.patch_deployments
+
+  name              = coalesce(each.value.maintenance_window_name, "${var.name_prefix}-${each.key}")
+  description       = each.value.description
+  patch_baseline_id = module.patch_baseline[each.value.baseline_key].id
+  patch_group_name  = each.value.patch_group_name
+  target_tag_key    = var.patch_group_tag_key
+
+  enabled           = each.value.enabled
+  schedule          = each.value.schedule
+  schedule_timezone = var.schedule_timezone
+  schedule_offset   = each.value.schedule_offset
+  duration          = each.value.duration
+  cutoff            = each.value.cutoff
+  scan_schedule     = each.value.scan_schedule
+
+  max_concurrency = each.value.max_concurrency
+  max_errors      = each.value.max_errors
+  reboot_option   = each.value.reboot_option
+
+  cloudwatch_log_group_name = var.enable_cloudwatch_output ? aws_cloudwatch_log_group.patching[0].name : null
+  output_s3_bucket_name     = var.output_s3_bucket_name
 }
 
-module "windows_prod_patch_deployment" {
-    source              = "./modules/patch_deployment"
-    patch_baseline_id   = module.windows_patch_baseline.patch_baseline
-    baseline_desc       = "Windows Server Patch Baseline"
-    patch_group_name    = "windows-prod"
-    maint_window_name   = "Windows-Prod"
-    maint_window_desc   = "Windows Prod EC2 Patching Window"
-    maint_window_sched  = "cron(0 19 ? * 3#3 *)"
+# State migration from the original per-module blocks to for_each instances,
+# so existing deployments are updated in place rather than recreated.
+moved {
+  from = module.windows_patch_baseline
+  to   = module.patch_baseline["windows"]
 }
 
-module "linux_nonprod_patch_deployment" {
-    source              = "./modules/patch_deployment"
-    patch_baseline_id   = module.linux_patch_baseline.patch_baseline
-    baseline_desc       = "RedHat Server Patch Baseline"
-    patch_group_name    = "redhat-nonprod"
-    maint_window_name   = "redhat-NonProd"
-    maint_window_desc   = "RedHat NonProd EC2 Patching Window"
-    maint_window_sched  = "cron(0 19 ? * 3#2 *)"
+moved {
+  from = module.linux_patch_baseline
+  to   = module.patch_baseline["redhat"]
 }
 
-module "linux_prod_patch_deployment" {
-    source              = "./modules/patch_deployment"
-    patch_baseline_id   = module.linux_patch_baseline.patch_baseline
-    baseline_desc       = "RedHat Server Patch Baseline"
-    patch_group_name    = "redhat-prod"
-    maint_window_name   = "redhat-Prod"
-    maint_window_desc   = "RedHat Prod EC2 Patching Window"
-    maint_window_sched  = "cron(0 19 ? * 3#3 *)"
+moved {
+  from = module.windows_nonprod_patch_deployment
+  to   = module.patch_deployment["windows-nonprod"]
+}
+
+moved {
+  from = module.windows_prod_patch_deployment
+  to   = module.patch_deployment["windows-prod"]
+}
+
+moved {
+  from = module.linux_nonprod_patch_deployment
+  to   = module.patch_deployment["redhat-nonprod"]
+}
+
+moved {
+  from = module.linux_prod_patch_deployment
+  to   = module.patch_deployment["redhat-prod"]
 }
