@@ -113,6 +113,70 @@ module "windows_prod" {
 - `WindowsServer2012R2` and `RedhatEnterpriseLinux7` remain in the default product lists for compatibility, but both are past vendor end of support. Remove them once those instances are retired.
 
 <!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
+
+## Providers
+
+| Name | Version |
+|------|---------|
+| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+
+## Modules
+
+| Name | Source | Version |
+|------|--------|---------|
+| <a name="module_patch_baseline"></a> [patch\_baseline](#module\_patch\_baseline) | ./modules/patch_baseline | n/a |
+| <a name="module_patch_deployment"></a> [patch\_deployment](#module\_patch\_deployment) | ./modules/patch_deployment | n/a |
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [aws_cloudwatch_log_group.patching](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_kms_alias.patching_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
+| [aws_kms_key.patching_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.instance_patch_output](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.patching_logs_kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
+| [aws_service_principal.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/service_principal) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_allowed_account_ids"></a> [allowed\_account\_ids](#input\_allowed\_account\_ids) | Guard rail: if set, Terraform refuses to run against any other AWS account ID. | `list(string)` | `[]` | no |
+| <a name="input_enable_cloudwatch_output"></a> [enable\_cloudwatch\_output](#input\_enable\_cloudwatch\_output) | Send Run Command patching output to an encrypted CloudWatch Logs group. | `bool` | `true` | no |
+| <a name="input_kms_deletion_window_in_days"></a> [kms\_deletion\_window\_in\_days](#input\_kms\_deletion\_window\_in\_days) | Waiting period before a created KMS key is deleted. | `number` | `30` | no |
+| <a name="input_kms_key_arn"></a> [kms\_key\_arn](#input\_kms\_key\_arn) | Existing customer managed KMS key ARN for the log group. null creates a dedicated key with rotation enabled. | `string` | `null` | no |
+| <a name="input_log_retention_days"></a> [log\_retention\_days](#input\_log\_retention\_days) | Retention for the patching log group. 365+ days supports common audit retention (e.g. NIST 800-53 AU-11). | `number` | `365` | no |
+| <a name="input_name_prefix"></a> [name\_prefix](#input\_name\_prefix) | Prefix for generated resource names (baselines, windows, log group, KMS alias). | `string` | `"org"` | no |
+| <a name="input_output_s3_bucket_name"></a> [output\_s3\_bucket\_name](#input\_output\_s3\_bucket\_name) | Optional existing S3 bucket for Run Command output (in addition to CloudWatch). null disables S3 output. | `string` | `null` | no |
+| <a name="input_patch_baselines"></a> [patch\_baselines](#input\_patch\_baselines) | Patch baselines to create, keyed by a short identifier referenced from patch\_deployments. See modules/patch\_baseline for field meanings. | <pre>map(object({<br/>    name             = optional(string)<br/>    description      = optional(string)<br/>    operating_system = string<br/>    products         = list(string)<br/>    approval_rules = list(object({<br/>      patch_filters       = map(list(string))<br/>      approve_after_days  = optional(number)<br/>      approve_until_date  = optional(string)<br/>      compliance_level    = optional(string, "UNSPECIFIED")<br/>      enable_non_security = optional(bool, false)<br/>    }))<br/>    approved_patches                             = optional(list(string), [])<br/>    rejected_patches                             = optional(list(string), [])<br/>    available_security_updates_compliance_status = optional(string, "NON_COMPLIANT")<br/>    set_as_default                               = optional(bool, false)<br/>  }))</pre> | <pre>{<br/>  "redhat": {<br/>    "approval_rules": [<br/>      {<br/>        "approve_after_days": 0,<br/>        "compliance_level": "CRITICAL",<br/>        "patch_filters": {<br/>          "CLASSIFICATION": [<br/>            "Security"<br/>          ]<br/>        }<br/>      },<br/>      {<br/>        "approve_after_days": 0,<br/>        "compliance_level": "MEDIUM",<br/>        "enable_non_security": true,<br/>        "patch_filters": {<br/>          "CLASSIFICATION": [<br/>            "Bugfix"<br/>          ]<br/>        }<br/>      }<br/>    ],<br/>    "description": "Approved Red Hat Enterprise Linux patch baseline",<br/>    "operating_system": "REDHAT_ENTERPRISE_LINUX",<br/>    "products": [<br/>      "RedhatEnterpriseLinux7",<br/>      "RedhatEnterpriseLinux8"<br/>    ]<br/>  },<br/>  "windows": {<br/>    "approval_rules": [<br/>      {<br/>        "approve_after_days": 0,<br/>        "compliance_level": "CRITICAL",<br/>        "patch_filters": {<br/>          "CLASSIFICATION": [<br/>            "CriticalUpdates",<br/>            "SecurityUpdates",<br/>            "DefinitionUpdates"<br/>          ]<br/>        }<br/>      }<br/>    ],<br/>    "description": "Approved Windows Server patch baseline",<br/>    "operating_system": "WINDOWS",<br/>    "products": [<br/>      "WindowsServer2012R2",<br/>      "WindowsServer2016",<br/>      "WindowsServer2019",<br/>      "WindowsServer2022",<br/>      "MicrosoftDefenderAntivirus"<br/>    ]<br/>  }<br/>}</pre> | no |
+| <a name="input_patch_deployments"></a> [patch\_deployments](#input\_patch\_deployments) | Patch groups and maintenance windows, keyed by a short identifier. baseline\_key must match a key in patch\_baselines. | <pre>map(object({<br/>    baseline_key            = string<br/>    patch_group_name        = string<br/>    maintenance_window_name = optional(string)<br/>    description             = optional(string)<br/>    schedule                = string<br/>    schedule_offset         = optional(number)<br/>    duration                = optional(number, 5)<br/>    cutoff                  = optional(number, 1)<br/>    max_concurrency         = optional(string, "25%")<br/>    max_errors              = optional(string, "10%")<br/>    reboot_option           = optional(string, "RebootIfNeeded")<br/>    scan_schedule           = optional(string)<br/>    enabled                 = optional(bool, true)<br/>  }))</pre> | <pre>{<br/>  "redhat-nonprod": {<br/>    "baseline_key": "redhat",<br/>    "description": "RHEL non-prod EC2 patching window",<br/>    "patch_group_name": "redhat-nonprod",<br/>    "scan_schedule": "cron(0 6 ? * * *)",<br/>    "schedule": "cron(0 19 ? * TUE#2 *)"<br/>  },<br/>  "redhat-prod": {<br/>    "baseline_key": "redhat",<br/>    "description": "RHEL prod EC2 patching window",<br/>    "max_concurrency": "10%",<br/>    "max_errors": "1",<br/>    "patch_group_name": "redhat-prod",<br/>    "scan_schedule": "cron(0 6 ? * * *)",<br/>    "schedule": "cron(0 19 ? * TUE#3 *)"<br/>  },<br/>  "windows-nonprod": {<br/>    "baseline_key": "windows",<br/>    "description": "Windows non-prod EC2 patching window",<br/>    "patch_group_name": "windows-non-prod",<br/>    "scan_schedule": "cron(0 6 ? * * *)",<br/>    "schedule": "cron(0 19 ? * TUE#2 *)"<br/>  },<br/>  "windows-prod": {<br/>    "baseline_key": "windows",<br/>    "description": "Windows prod EC2 patching window",<br/>    "max_concurrency": "10%",<br/>    "max_errors": "1",<br/>    "patch_group_name": "windows-prod",<br/>    "scan_schedule": "cron(0 6 ? * * *)",<br/>    "schedule": "cron(0 19 ? * TUE#3 *)"<br/>  }<br/>}</pre> | no |
+| <a name="input_patch_group_tag_key"></a> [patch\_group\_tag\_key](#input\_patch\_group\_tag\_key) | Instance tag key that places instances in a patch group: "Patch Group" or "PatchGroup" (required when instance metadata tags are enabled). | `string` | `"Patch Group"` | no |
+| <a name="input_region"></a> [region](#input\_region) | AWS Region to deploy into (Commercial or GovCloud). | `string` | `"us-gov-west-1"` | no |
+| <a name="input_schedule_timezone"></a> [schedule\_timezone](#input\_schedule\_timezone) | IANA time zone used to evaluate every maintenance window schedule. | `string` | `"America/New_York"` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to every resource through provider default\_tags. Replaces the<br/>individual applicationName/businessUnit/costCenterId/... variables from the<br/>previous version; put those keys here instead. | `map(string)` | `{}` | no |
+| <a name="input_use_fips_endpoint"></a> [use\_fips\_endpoint](#input\_use\_fips\_endpoint) | Use FIPS 140-3 validated service endpoints. Leave true for GovCloud and FedRAMP workloads; FIPS endpoints exist only in US, GovCloud and Canada Regions. | `bool` | `true` | no |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| <a name="output_cloudwatch_log_group_name"></a> [cloudwatch\_log\_group\_name](#output\_cloudwatch\_log\_group\_name) | CloudWatch Logs group receiving patching output, or null when disabled. |
+| <a name="output_instance_patch_output_policy_json"></a> [instance\_patch\_output\_policy\_json](#output\_instance\_patch\_output\_policy\_json) | IAM policy JSON to attach to the EC2 instance role so SSM Agent can write patching output to CloudWatch Logs/S3. Empty statement list when both outputs are disabled. |
+| <a name="output_kms_key_arn"></a> [kms\_key\_arn](#output\_kms\_key\_arn) | KMS key encrypting the patching log group, or null when CloudWatch output is disabled. |
+| <a name="output_maintenance_window_ids"></a> [maintenance\_window\_ids](#output\_maintenance\_window\_ids) | Map of deployment key to its maintenance window IDs (install, and scan when enabled). |
+| <a name="output_patch_baseline_ids"></a> [patch\_baseline\_ids](#output\_patch\_baseline\_ids) | Map of baseline key to patch baseline ID. |
+| <a name="output_patch_group_tag_key"></a> [patch\_group\_tag\_key](#output\_patch\_group\_tag\_key) | Tag key instances must use to join a patch group. |
+| <a name="output_patch_groups"></a> [patch\_groups](#output\_patch\_groups) | Map of deployment key to patch group name (the value instances must carry in the patch group tag). |
 <!-- END_TF_DOCS -->
 
 ## License
