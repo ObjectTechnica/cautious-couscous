@@ -1,0 +1,137 @@
+# Upgrade mapping: 2024 version -> current version
+#
+# ONLY for state created by the 2024 version of this repo (module names like
+# module.windows_patch_baseline). New deployments do not need this file.
+#
+#   cp migrations/v2024-moved.tf.example moved.tf
+#   terraform init -migrate-state -backend-config=backend.hcl
+#   terraform plan   # expect in-place updates only, no destroy/create
+#   terraform apply
+#
+# After every environment using that state has applied, delete moved.tf.
+# The .example suffix keeps Terraform, tflint and Checkov from loading it.
+
+# --- patch_baseline: module blocks -> for_each instances ---
+moved {
+  from = module.windows_patch_baseline
+  to   = module.patch_baseline["windows"]
+}
+
+moved {
+  from = module.linux_patch_baseline
+  to   = module.patch_baseline["redhat"]
+}
+
+# --- patch_baseline: resource renames inside each instance ---
+moved {
+  from = module.patch_baseline["windows"].aws_ssm_patch_baseline.patch_baseline
+  to   = module.patch_baseline["windows"].aws_ssm_patch_baseline.this
+}
+
+moved {
+  from = module.patch_baseline["redhat"].aws_ssm_patch_baseline.patch_baseline
+  to   = module.patch_baseline["redhat"].aws_ssm_patch_baseline.this
+}
+
+
+# --- patch_deployment: module blocks -> for_each instances ---
+moved {
+  from = module.windows_nonprod_patch_deployment
+  to   = module.patch_deployment["windows-nonprod"]
+}
+
+moved {
+  from = module.windows_prod_patch_deployment
+  to   = module.patch_deployment["windows-prod"]
+}
+
+moved {
+  from = module.linux_nonprod_patch_deployment
+  to   = module.patch_deployment["redhat-nonprod"]
+}
+
+moved {
+  from = module.linux_prod_patch_deployment
+  to   = module.patch_deployment["redhat-prod"]
+}
+
+# --- patch_deployment: resource renames inside each instance ---
+moved {
+  from = module.patch_deployment["windows-nonprod"].aws_ssm_patch_group.patch_group
+  to   = module.patch_deployment["windows-nonprod"].aws_ssm_patch_group.this
+}
+
+moved {
+  from = module.patch_deployment["windows-nonprod"].aws_ssm_maintenance_window.maintenance_window
+  to   = module.patch_deployment["windows-nonprod"].aws_ssm_maintenance_window.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["windows-nonprod"].aws_ssm_maintenance_window_target.maintenance_window_target
+  to   = module.patch_deployment["windows-nonprod"].aws_ssm_maintenance_window_target.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["windows-nonprod"].aws_ssm_maintenance_window_task.main_window_task
+  to   = module.patch_deployment["windows-nonprod"].aws_ssm_maintenance_window_task.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["windows-prod"].aws_ssm_patch_group.patch_group
+  to   = module.patch_deployment["windows-prod"].aws_ssm_patch_group.this
+}
+
+moved {
+  from = module.patch_deployment["windows-prod"].aws_ssm_maintenance_window.maintenance_window
+  to   = module.patch_deployment["windows-prod"].aws_ssm_maintenance_window.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["windows-prod"].aws_ssm_maintenance_window_target.maintenance_window_target
+  to   = module.patch_deployment["windows-prod"].aws_ssm_maintenance_window_target.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["windows-prod"].aws_ssm_maintenance_window_task.main_window_task
+  to   = module.patch_deployment["windows-prod"].aws_ssm_maintenance_window_task.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["redhat-nonprod"].aws_ssm_patch_group.patch_group
+  to   = module.patch_deployment["redhat-nonprod"].aws_ssm_patch_group.this
+}
+
+moved {
+  from = module.patch_deployment["redhat-nonprod"].aws_ssm_maintenance_window.maintenance_window
+  to   = module.patch_deployment["redhat-nonprod"].aws_ssm_maintenance_window.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["redhat-nonprod"].aws_ssm_maintenance_window_target.maintenance_window_target
+  to   = module.patch_deployment["redhat-nonprod"].aws_ssm_maintenance_window_target.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["redhat-nonprod"].aws_ssm_maintenance_window_task.main_window_task
+  to   = module.patch_deployment["redhat-nonprod"].aws_ssm_maintenance_window_task.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["redhat-prod"].aws_ssm_patch_group.patch_group
+  to   = module.patch_deployment["redhat-prod"].aws_ssm_patch_group.this
+}
+
+moved {
+  from = module.patch_deployment["redhat-prod"].aws_ssm_maintenance_window.maintenance_window
+  to   = module.patch_deployment["redhat-prod"].aws_ssm_maintenance_window.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["redhat-prod"].aws_ssm_maintenance_window_target.maintenance_window_target
+  to   = module.patch_deployment["redhat-prod"].aws_ssm_maintenance_window_target.this["install"]
+}
+
+moved {
+  from = module.patch_deployment["redhat-prod"].aws_ssm_maintenance_window_task.main_window_task
+  to   = module.patch_deployment["redhat-prod"].aws_ssm_maintenance_window_task.this["install"]
+}

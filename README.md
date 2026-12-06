@@ -129,7 +129,17 @@ module "windows_prod" {
 
 ## Upgrading from the 2024 version
 
-`moved` blocks map every old module and resource address to the new one, so `terraform plan` should show **in-place updates, not destroy/create**. Review the plan for these intentional changes:
+New deployments need nothing here; the code has no `moved` blocks.
+
+If your state came from the 2024 version, copy the upgrade mapping into the root **before your first plan**. Without it, Terraform will plan to destroy and recreate every baseline, patch group and window:
+
+```bash
+cp migrations/v2024-moved.tf.example moved.tf
+terraform init -migrate-state -backend-config=backend.hcl
+terraform plan   # expect in-place updates only
+```
+
+Once every environment on that state has applied, delete `moved.tf`. Review the plan for these intentional changes:
 
 - **Schedules now match the documented intent.** The old windows used `cron(0 19 ? * 3#2 *)` with `schedule_offset = 1` and no time zone, so they ran **Wednesday 19:00 UTC**. The comment said "second Tuesday 7 PM EST". Windows now run Tuesday 19:00 `America/New_York`. To keep the old timing, set `schedule_timezone = "UTC"` and `schedule_offset = 1` on each deployment.
 - **Baseline and window names** now come from `name_prefix`. Set `name` / `maintenance_window_name` on each entry to keep the old names. Patch group names (the instance tag values) are **unchanged**.

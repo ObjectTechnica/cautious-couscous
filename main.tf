@@ -60,35 +60,3 @@ module "patch_deployment" {
   cloudwatch_log_group_name = module.patch_logging.log_group_name
   output_s3_bucket_name     = var.output_s3_bucket_name
 }
-
-# State migration from the original per-module blocks to for_each instances,
-# so existing deployments are updated in place rather than recreated.
-moved {
-  from = module.windows_patch_baseline
-  to   = module.patch_baseline["windows"]
-}
-
-moved {
-  from = module.linux_patch_baseline
-  to   = module.patch_baseline["redhat"]
-}
-
-moved {
-  from = module.windows_nonprod_patch_deployment
-  to   = module.patch_deployment["windows-nonprod"]
-}
-
-moved {
-  from = module.windows_prod_patch_deployment
-  to   = module.patch_deployment["windows-prod"]
-}
-
-moved {
-  from = module.linux_nonprod_patch_deployment
-  to   = module.patch_deployment["redhat-nonprod"]
-}
-
-moved {
-  from = module.linux_prod_patch_deployment
-  to   = module.patch_deployment["redhat-prod"]
-}

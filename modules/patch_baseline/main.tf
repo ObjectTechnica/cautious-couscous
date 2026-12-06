@@ -56,12 +56,6 @@ resource "aws_ssm_patch_baseline" "this" {
   }
 }
 
-# State migration from the pre-2026 resource address (no destroy/recreate).
-moved {
-  from = aws_ssm_patch_baseline.patch_baseline
-  to   = aws_ssm_patch_baseline.this
-}
-
 resource "aws_ssm_default_patch_baseline" "this" {
   count = var.set_as_default ? 1 : 0
 

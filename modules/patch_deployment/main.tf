@@ -119,24 +119,3 @@ resource "aws_ssm_maintenance_window_task" "this" {
     }
   }
 }
-
-# State migration from the pre-2026 resource addresses (no destroy/recreate).
-moved {
-  from = aws_ssm_patch_group.patch_group
-  to   = aws_ssm_patch_group.this
-}
-
-moved {
-  from = aws_ssm_maintenance_window.maintenance_window
-  to   = aws_ssm_maintenance_window.this["install"]
-}
-
-moved {
-  from = aws_ssm_maintenance_window_target.maintenance_window_target
-  to   = aws_ssm_maintenance_window_target.this["install"]
-}
-
-moved {
-  from = aws_ssm_maintenance_window_task.main_window_task
-  to   = aws_ssm_maintenance_window_task.this["install"]
-}
