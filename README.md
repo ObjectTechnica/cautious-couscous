@@ -32,8 +32,8 @@ AWS recommends Quick Setup **patch policies** for new patching setups. However, 
 | `aws_ssm_patch_baseline` (per `patch_baselines` entry) | Custom baselines filtered by product and classification, with compliance severity levels |
 | `aws_ssm_patch_group` (per `patch_deployments` entry) | Maps a patch group tag value to a baseline |
 | `aws_ssm_maintenance_window` / `_target` / `_task` | Install window for each patch group, plus an optional daily **Scan** window to keep compliance data fresh |
-| `aws_kms_key` + `aws_kms_alias` | Customer managed key with rotation, scoped to the patching log group (skipped if you pass `kms_key_arn`) |
-| `aws_cloudwatch_log_group` | Encrypted Run Command output with 365-day default retention |
+| `aws_kms_key` + `aws_kms_alias` (`modules/patch_logging`) | Customer managed key with rotation, scoped to the patching log group (skipped if you pass `kms_key_arn`) |
+| `aws_cloudwatch_log_group` (`modules/patch_logging`) | Encrypted Run Command output with 365-day default retention |
 
 ## Security and Well-Architected alignment
 
@@ -109,14 +109,22 @@ module "windows_baseline" {
   ]
 }
 
-module "windows_prod" {
-  source            = "./modules/patch_deployment"
-  name              = "acme-windows-prod"
-  patch_baseline_id = module.windows_baseline.id
-  patch_group_name  = "windows-prod"
-  schedule          = "cron(0 19 ? * TUE#3 *)"
-  schedule_timezone = "America/New_York"
+module "patch_logging" {
+  source      = "./modules/patch_logging"
+  name_prefix = "acme"
 }
+
+module "windows_prod" {
+  source                    = "./modules/patch_deployment"
+  name                      = "acme-windows-prod"
+  patch_baseline_id         = module.windows_baseline.id
+  patch_group_name          = "windows-prod"
+  schedule                  = "cron(0 19 ? * TUE#3 *)"
+  schedule_timezone         = "America/New_York"
+  cloudwatch_log_group_name = module.patch_logging.log_group_name
+}
+
+# Attach module.patch_logging.instance_policy_json to the EC2 instance role.
 ```
 
 ## Upgrading from the 2024 version

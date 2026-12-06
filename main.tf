@@ -24,6 +24,17 @@ module "patch_baseline" {
   set_as_default                               = each.value.set_as_default
 }
 
+module "patch_logging" {
+  source = "./modules/patch_logging"
+
+  name_prefix                 = var.name_prefix
+  enable_cloudwatch_output    = var.enable_cloudwatch_output
+  log_retention_days          = var.log_retention_days
+  kms_key_arn                 = var.kms_key_arn
+  kms_deletion_window_in_days = var.kms_deletion_window_in_days
+  output_s3_bucket_name       = var.output_s3_bucket_name
+}
+
 module "patch_deployment" {
   source   = "./modules/patch_deployment"
   for_each = var.patch_deployments
@@ -46,7 +57,7 @@ module "patch_deployment" {
   max_errors      = each.value.max_errors
   reboot_option   = each.value.reboot_option
 
-  cloudwatch_log_group_name = var.enable_cloudwatch_output ? aws_cloudwatch_log_group.patching[0].name : null
+  cloudwatch_log_group_name = module.patch_logging.log_group_name
   output_s3_bucket_name     = var.output_s3_bucket_name
 }
 

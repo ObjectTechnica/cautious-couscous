@@ -20,15 +20,15 @@ output "patch_group_tag_key" {
 
 output "cloudwatch_log_group_name" {
   description = "CloudWatch Logs group receiving patching output, or null when disabled."
-  value       = try(aws_cloudwatch_log_group.patching[0].name, null)
+  value       = module.patch_logging.log_group_name
 }
 
 output "kms_key_arn" {
   description = "KMS key encrypting the patching log group, or null when CloudWatch output is disabled."
-  value       = var.enable_cloudwatch_output ? local.log_kms_key : null
+  value       = module.patch_logging.kms_key_arn
 }
 
 output "instance_patch_output_policy_json" {
   description = "IAM policy JSON to attach to the EC2 instance role so SSM Agent can write patching output to CloudWatch Logs/S3. Empty statement list when both outputs are disabled."
-  value       = data.aws_iam_policy_document.instance_patch_output.json
+  value       = module.patch_logging.instance_policy_json
 }

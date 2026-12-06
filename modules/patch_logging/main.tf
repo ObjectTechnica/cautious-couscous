@@ -7,13 +7,16 @@ data "aws_service_principal" "logs" {
 }
 
 locals {
+  partition      = data.aws_partition.current.partition
+  account_id     = data.aws_caller_identity.current.account_id
+  region         = data.aws_region.current.region
   create_kms_key = var.enable_cloudwatch_output && var.kms_key_arn == null
-  log_group_name = "/aws/ssm/${var.name_prefix}/patching"
-  log_group_arn  = "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:${local.log_group_name}"
-  log_kms_key    = local.create_kms_key ? aws_kms_key.patching_logs[0].arn : var.kms_key_arn
+  log_group_name = coalesce(var.log_group_name, "/aws/ssm/${var.name_prefix}/patching")
+  log_group_arn  = "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${local.log_group_name}"
+  kms_key_arn    = local.create_kms_key ? aws_kms_key.this[0].arn : var.kms_key_arn
 }
 
-data "aws_iam_policy_document" "patching_logs_kms" {
+data "aws_iam_policy_document" "kms" {
   count = local.create_kms_key ? 1 : 0
 
   # Key policies must use Resource "*" (it refers to the key itself).
@@ -28,7 +31,7 @@ data "aws_iam_policy_document" "patching_logs_kms" {
 
     principals {
       type        = "AWS"
-      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
     }
   }
 
@@ -57,28 +60,32 @@ data "aws_iam_policy_document" "patching_logs_kms" {
   }
 }
 
-resource "aws_kms_key" "patching_logs" {
+resource "aws_kms_key" "this" {
   count = local.create_kms_key ? 1 : 0
 
   description             = "Encrypts SSM patching Run Command output in ${local.log_group_name}"
   enable_key_rotation     = true
   deletion_window_in_days = var.kms_deletion_window_in_days
-  policy                  = data.aws_iam_policy_document.patching_logs_kms[0].json
+  policy                  = data.aws_iam_policy_document.kms[0].json
+
+  tags = var.tags
 }
 
-resource "aws_kms_alias" "patching_logs" {
+resource "aws_kms_alias" "this" {
   count = local.create_kms_key ? 1 : 0
 
   name          = "alias/${var.name_prefix}-ssm-patching-logs"
-  target_key_id = aws_kms_key.patching_logs[0].key_id
+  target_key_id = aws_kms_key.this[0].key_id
 }
 
-resource "aws_cloudwatch_log_group" "patching" {
+resource "aws_cloudwatch_log_group" "this" {
   count = var.enable_cloudwatch_output ? 1 : 0
 
   name              = local.log_group_name
   retention_in_days = var.log_retention_days
-  kms_key_id        = local.log_kms_key
+  kms_key_id        = local.kms_key_arn
+
+  tags = var.tags
 }
 
 # Run Command output is written to CloudWatch Logs (and S3) by SSM Agent using
@@ -110,7 +117,7 @@ data "aws_iam_policy_document" "instance_patch_output" {
       sid       = "DescribeLogGroupsForPatchingOutput"
       effect    = "Allow"
       actions   = ["logs:DescribeLogGroups"]
-      resources = ["arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:*"]
+      resources = ["arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:*"]
     }
   }
 
@@ -121,7 +128,7 @@ data "aws_iam_policy_document" "instance_patch_output" {
       sid       = "WritePatchingOutputToS3"
       effect    = "Allow"
       actions   = ["s3:PutObject"]
-      resources = ["arn:${data.aws_partition.current.partition}:s3:::${statement.value}/ssm/patching/*"]
+      resources = ["arn:${local.partition}:s3:::${statement.value}/${var.output_s3_key_prefix}/*"]
     }
   }
 }
