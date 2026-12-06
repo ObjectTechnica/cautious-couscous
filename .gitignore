@@ -35,3 +35,19 @@ override.tf.json
 # Ignore CLI configuration files
 .terraformrc
 terraform.rc
+
+# Plan output
+*.tfplan
+*tfplan*
+
+# Local backend config (copy from backend.hcl.example)
+backend.hcl
+
+# Keep committed examples
+!*.example
+
+# Claude / Anthropic tooling
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json

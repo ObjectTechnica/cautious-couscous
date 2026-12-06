@@ -1,0 +1,14 @@
+# Copy to backend.hcl (gitignored) and fill in. Used with:
+#   terraform init -backend-config=backend.hcl
+bucket            = "example-terraform-state-bucket"
+key               = "ssm-patching/terraform.tfstate"
+region            = "us-gov-west-1"
+use_fips_endpoint = true
+
+# Optional: encrypt state with a customer managed KMS key instead of SSE-S3.
+# kms_key_id = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# Optional: assume a deployment role rather than using ambient credentials.
+# assume_role = {
+#   role_arn = "arn:aws-us-gov:iam::111122223333:role/TerraformDeploy"
+# }
